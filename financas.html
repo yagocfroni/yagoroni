@@ -802,7 +802,18 @@ function graficoDiaADia(ym) {
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gasto do dia a dia por mês comparado com a meta">${linha}${barras}</svg>
     <p class="small muted" style="margin:6px 0 0">Mercado, padaria, posto, lanches e Pix do dia a dia (sem parcelas, contas fixas e caixinhas). Vermelho = passou da meta; mais claro = mês ainda aberto.${fechados ? ` Dentro da meta em ${dentro} de ${fechados} mês(es) fechados.` : ''}</p>`;
 }
-function acumuladoAte(ym) { let a = 0; for (let m = hojeYM(), k = 0; m <= ym && k < 120; m = addM(m, 1), k++) a += saldoDoMes(m); return r2(a); }
+// o que ainda falta acontecer no mês: entradas previstas − contas/faturas não pagas − previsão do dia a dia − caixinha ainda não gasta
+function restoDoMes(m) {
+  const ent = soma(entradasDoMes(m).filter(r => r.status === 'previsto'));
+  const sai = previsaoDiaADia(m) + soma(saidasDoMes(m).filter(s => s.origem === 'caixinha')) + soma(contasDoMes(m).filter(c => !c.pago));
+  return r2(ent - sai);
+}
+// quanto deve ter na conta no fim do mês ym: parte do saldo real do banco (db.saldoConta, atualizado todo dia) quando ele é deste mês
+function acumuladoAte(ym) {
+  const sc = db.saldoConta, hoje = hojeYM();
+  if (sc && ymDe(sc.em) === hoje && ym >= hoje) { let a = Number(sc.valor) + restoDoMes(hoje); for (let m = addM(hoje, 1), k = 0; m <= ym && k < 120; m = addM(m, 1), k++) a += saldoDoMes(m); return r2(a); }
+  let a = 0; for (let m = hoje, k = 0; m <= ym && k < 120; m = addM(m, 1), k++) a += saldoDoMes(m); return r2(a);
+}
 
 /* ============ Render ============ */
 function render() {
@@ -941,7 +952,7 @@ function rSemana() {
       <div><span>Na conta no fim</span><b class="${fimConta != null && fimConta < 0 ? 'neg' : 'pos'}">${fimConta != null ? brl(fimConta) : '—'}</b></div></div>
     <div class="card" style="margin-bottom:12px">${htmlGastoMes(mes)}</div>
     <div class="sem-lista">${semanasDoMes(mes).map(ini => cartaoSemana(semanaDados(ini), hoje)).join('')}</div>
-    <p class="small muted" style="margin-top:12px">Use as setas lá em cima para ver outros meses. "Na conta no fim" soma a sobra dos meses anteriores a partir deste mês.</p>`;
+    <p class="small muted" style="margin-top:12px">Use as setas lá em cima para ver outros meses. ${db.saldoConta && ymDe(db.saldoConta.em) === hojeYM() ? `"Na conta no fim" parte do saldo real do banco (${brl(Number(db.saldoConta.valor))} em ${curtoBR(db.saldoConta.em)}) e soma o que ainda vai entrar e sair.` : '"Na conta no fim" soma a sobra dos meses anteriores a partir deste mês.'}</p>`;
 }
 
 /* ============ Mercado: cupons fiscais item a item e onde está mais barato ============ */
@@ -1922,6 +1933,7 @@ function juntarDados(outro) {
     db[col].push(...add); novos[col] = add.length;
   }
   for (const k of ['pagos', 'ajustes']) for (const [m, obj] of Object.entries(outro[k] || {})) db[k][m] = { ...obj, ...(db[k][m] || {}) };
+  if (outro.saldoConta && (!db.saldoConta || outro.saldoConta.em > db.saldoConta.em)) db.saldoConta = outro.saldoConta;
   if (!db.reserva && outro.reserva) db.reserva = outro.reserva;
   return novos;
 }
