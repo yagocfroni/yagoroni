@@ -1,0 +1,17 @@
+# Trecho para colar no config.yaml do Hermes (sem apagar o que já existe lá).
+# Se alguma dessas seções já existir, junte as chaves em vez de duplicar.
+
+whatsapp:
+  # Sem o cabeçalho "Hermes Agent" nas respostas
+  reply_prefix: ""
+  # Ignora em silêncio quem não está na lista de permitidos
+  unauthorized_dm_behavior: ignore
+
+gateway:
+  platforms:
+    whatsapp:
+      extra:
+        # Espera o cliente terminar de mandar várias mensagens seguidas.
+        # Máximos aceitos pelo Hermes: 2.0 e 4.0
+        text_batch_delay_seconds: 2.0
+        text_batch_split_delay_seconds: 4.0
